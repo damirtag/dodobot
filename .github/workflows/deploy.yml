@@ -9,6 +9,10 @@ jobs:
     deploy:
         name: Build & Deploy to VPS
         runs-on: ubuntu-latest
+        env:
+            VPS_USER: ${{ secrets.GER_AEZA_VPS_USER }}
+            VPS_HOST: ${{ secrets.GER_AEZA_VPS_HOST }}
+            VPS_PORT: ${{ vars.GER_AEZA_VPS_PORT || '22' }}
 
         steps:
             - name: Checkout code
@@ -21,12 +25,12 @@ jobs:
 
             - name: Copy project to VPS
               run: |
-                  ssh -o StrictHostKeyChecking=no ${{ secrets.GER_AEZA_VPS_USER }}@${{ secrets.GER_AEZA_VPS_HOST }} "mkdir -p ~/opt/dodobot"
-                  rsync -avz --exclude='.env' --exclude='.git' ./ ${{ secrets.GER_AEZA_VPS_USER }}@${{ secrets.GER_AEZA_VPS_HOST }}:~/opt/dodobot/
+                  ssh -p "$VPS_PORT" -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" "mkdir -p ~/opt/dodobot"
+                  rsync -avz -e "ssh -p $VPS_PORT -o ConnectTimeout=10" --exclude='.env' --exclude='.git' ./ "$VPS_USER@$VPS_HOST:~/opt/dodobot/"
 
             - name: Deploy on VPS
               run: |
-                  ssh ${{ secrets.GER_AEZA_VPS_USER }}@${{ secrets.GER_AEZA_VPS_HOST }} << 'EOF'
+                  ssh -p "$VPS_PORT" -o ConnectTimeout=10 "$VPS_USER@$VPS_HOST" << 'EOF'
                     cd ~/opt/dodobot
                     docker-compose down
                     docker-compose pull || true
