@@ -8,7 +8,8 @@ from src.services.dodo_api import DodoAPI
 from src.handlers import register_handlers
 
 logger = logging.getLogger(__name__)
-load_dotenv('.env')
+load_dotenv(".env")
+
 
 class BotApp:
     def __init__(self):
@@ -29,10 +30,10 @@ class BotApp:
             self.revenue_checker = RevenueChecker(
                 bot=self.bot,
                 session_maker=db_manager.async_session_maker,
-                dodo_api=self.dodo_api
+                dodo_api=self.dodo_api,
             )
             self.revenue_checker.setup_scheduler()
-            
+
         except Exception as e:
             logger.error(f"Error during services setup: {e}")
             raise
@@ -48,12 +49,12 @@ class BotApp:
     async def on_shutdown(self):
         try:
             logger.info("Shutting down...")
-            
+
             if self.revenue_checker:
                 self.revenue_checker.stop_scheduler()
-            
+
             await db_manager.close_database()
-            
+
             logger.info("Shutdown completed!")
         except Exception as e:
             logger.error(f"Error during shutdown: {e}")
@@ -61,10 +62,10 @@ class BotApp:
     async def start(self):
         self.bot = Bot(token=os.getenv("BOT_TOKEN"))
         self.dp = Dispatcher()
-        
+
         self.dp.startup.register(self.on_startup)
         self.dp.shutdown.register(self.on_shutdown)
-        
+
         try:
             logger.info("Starting bot...")
             register_handlers(self.dp)

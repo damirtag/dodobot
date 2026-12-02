@@ -1,8 +1,6 @@
-from dataclasses import dataclass
 from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional
 
-@dataclass
 class Address(BaseModel):
     text: str
 class AddressDetails(BaseModel):
@@ -18,6 +16,14 @@ class Location(BaseModel):
     latitude: Optional[float] = Field(alias="Latitude", default=None)
     longitude: Optional[float] = Field(alias="Longitude", default=None)
 
+    @property
+    def is_valid(self):
+        return (
+            self.latitude is not None and self.longitude is not None
+            and -90 <= self.latitude <= 90 and -180 <= self.longitude <= 180
+            and (self.latitude, self.longitude) != (0, 0)
+        )
+
 class WorkingTime(BaseModel):
     day_index: int = Field(alias="DayIndex")
     day_alias: str = Field(alias="DayAlias")
@@ -30,7 +36,7 @@ class Pizzeria(BaseModel):
     name: str = Field(alias="Name")
     alias: Optional[str] = Field(alias="Alias", default=None)
     address: str = Field(alias="Address")
-    address_text: Optional[str] = Field(alias="AddressText")
+    address_text: Optional[str] = Field(alias="AddressText", default=None)
     orientation: Optional[str] = Field(alias="Orientation", default=None)
     square: Optional[float] = Field(alias="Square", default=None)
     format_name: Optional[str] = Field(alias="FormatName", default=None)
@@ -39,7 +45,7 @@ class Pizzeria(BaseModel):
     is_express: bool = Field(alias="IsExpress", default=False)
     min_delivery_order_price: Optional[float] = Field(alias="MinDeliveryOrderPrice", default=None)
     manager_phone_number: Optional[str] = Field(alias="ManagerPhoneNumber", default=None)
-    location: Optional[Location] = Field(alias="Location")
+    location: Optional[Location] = Field(alias="Location", default=None)
     address_details: AddressDetails = Field(alias="AddressDetails")
 
     # в апишке додопиццы есть различия данных
@@ -50,28 +56,27 @@ class Pizzeria(BaseModel):
     delivery_week_working_time: Optional[List[WorkingTime]] = Field(alias="DeliveryWeekWorkingTime", default=[])
     delivery_week_work_time: Optional[List[WorkingTime]] = Field(alias="DeliveryWeekWorkTime", default=[])
     
-    begin_date_work: Optional[str] = Field(alias="BeginDateWork")
+    begin_date_work: Optional[str] = Field(alias="BeginDateWork", default=None)
     employee_count: Optional[int] = Field(alias="EmployeeCount", default=None)
     is_temporarily_closed: bool = Field(alias="IsTemporarilyClosed", default=False)
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_directory_coordinates(cls, data):
+        if isinstance(data, dict) and not (data.get("Location") or data.get("location")):
+            if data.get("CoordinateY") is not None and data.get("CoordinateX") is not None:
+                return {**data, "Location": {"Latitude": data["CoordinateY"], "Longitude": data["CoordinateX"]}}
+        return data
 
     class Config:
         populate_by_name = True
 
-    @model_validator(mode='before')
-    def check_optional_fields(cls, values):
-        for field in cls.__annotations__:
-            if values.get(field) is None and field not in values:
-                values[field] = None
-        return values
-
 class PizzeriaLite(BaseModel):
     id: int
     name: str
-    address: str
     startDate: str
     address: Optional[Address] = None
 
-@dataclass
 class Country(BaseModel):
     id: int
     code: str

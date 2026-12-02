@@ -6,7 +6,7 @@ from src.database.models.User import User
 
 ITEMS_PER_PAGE = 8
 
-def paginate_keyboard(items, page: int, prefix: str, country_id: int = None, city_id: int = None):
+def paginate_keyboard(items, page: int, prefix: str, country_id: int = None, city_id: int = None, *, user_labels=None):
     builder = InlineKeyboardBuilder()
     start = page * ITEMS_PER_PAGE
     end = start + ITEMS_PER_PAGE
@@ -19,7 +19,7 @@ def paginate_keyboard(items, page: int, prefix: str, country_id: int = None, cit
             text = f"{item.address.text}"
             callback_data=f"{prefix}_{item.id}"
         elif isinstance(item, User) and item.telegram_id:
-            text = f"{item.telegram_id}"
+            text = (user_labels or {}).get(item.telegram_id, str(item.telegram_id))
             callback_data=f"{prefix}_{item.telegram_id}"
         else:
             text = item.name
@@ -32,22 +32,24 @@ def paginate_keyboard(items, page: int, prefix: str, country_id: int = None, cit
     builder.adjust(2)
 
     if len(items) > ITEMS_PER_PAGE:
+        page_prefix = f"{prefix}_{city_id}" if city_id is not None else prefix
         navigation_buttons = []
         if page > 0:
             navigation_buttons.append(
                 InlineKeyboardButton(
                     text="⬅️",
-                    callback_data=f"page_{prefix}_{page-1}"
+                    callback_data=f"page_{page_prefix}_{page-1}"
                 )
             )
         if end < len(items):
             navigation_buttons.append(
                 InlineKeyboardButton(
                     text="➡️",
-                    callback_data=f"page_{prefix}_{page+1}"
+                    callback_data=f"page_{page_prefix}_{page+1}"
                 )
             )
-        builder.row(*navigation_buttons, width=2)
+        if navigation_buttons:
+            builder.row(*navigation_buttons, width=2)
 
     if prefix not in  ['country', 'user', 'users']:
         if prefix == 'pizzeria' and city_id is not None:
@@ -56,9 +58,9 @@ def paginate_keyboard(items, page: int, prefix: str, country_id: int = None, cit
                 callback_data=f"city_{country_id}_{city_id}"
             )
 
-        builder.button(
+        builder.row(InlineKeyboardButton(
             text="Назад к странам",
-            callback_data="back_to_countries"
-        )
+            callback_data="back_to_countries",
+        ))
 
     return builder.as_markup()

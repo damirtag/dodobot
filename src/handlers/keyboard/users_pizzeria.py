@@ -1,5 +1,6 @@
 from aiogram import Router, F
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup
+from src.handlers.command.favorite import four_weeks_button, trend_button
 from datetime import datetime
 from pytz import timezone
 from src.services.dodo_api import DodoAPI
@@ -10,7 +11,7 @@ from src.database.base import db_manager
 router = Router()
 dodo_api = DodoAPI()
 
-@router.callback_query(F.data.startswith("userfollowingpizzeria"))
+@router.callback_query(F.data == "userfollowingpizzeria")
 async def user_following_pizzeria(callback: CallbackQuery):
     user_id = callback.from_user.id
     async for session in db_manager.get_session():
@@ -19,7 +20,7 @@ async def user_following_pizzeria(callback: CallbackQuery):
             await callback.message.answer("Пользователь не найден.")
             return
 
-        if not user.pizzeria_id:
+        if not user.is_active or not user.pizzeria_id:
             await callback.message.answer("Пиццерия не указана.")
             return
 
@@ -49,4 +50,4 @@ async def user_following_pizzeria(callback: CallbackQuery):
             f"\n\nЗа этой точкой ты следишь с {formatted_date} ({days_following} дней) "
             f"\n\nЧтобы перестать отслеживать - /stop"
         )
-        await callback.message.answer(message)
+        await callback.message.answer(message, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[trend_button, four_weeks_button]]))

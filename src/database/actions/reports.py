@@ -34,6 +34,7 @@ async def add_subscription(
         if user:
             user.pizzeria_id = pizzeria_id
             user.country_id = country_id
+            user.failed_notifications = 0
             user.is_active = True
             user.active_since = datetime.now()
             

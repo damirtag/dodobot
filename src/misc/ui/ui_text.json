@@ -5,7 +5,7 @@
             "description": "Start the bot",
             "text": {
                 "greeting": "Приветствую!\nЯ бот который покажет вам информацию о вашей любимой точке додо пицце.",
-                "instructions": "\n\nИспользуйте команду /search\nПример: /search ru томск",
+                "instructions": "\n\nИспользуйте команду /search\nПример: /search Томск",
                 "inline_mode": "\nТакже доступен инлайн-мод: <code>@DodoIS_simplebot kz алматы</code>",
                 "select_country": "\n\nЛибо выберите страну:"
             }
@@ -14,8 +14,8 @@
             "command": "search",
             "description": "Search for pizzerias",
             "text": {
-                "format": "/search <country_code> <city>",
-                "example": "Example: /search ru moscow"
+                "format": "/search <город, название или адрес>",
+                "example": "Пример: /search Москва"
             }
         },
         "help": {}

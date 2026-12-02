@@ -22,6 +22,6 @@ async def total_last_month_revenue(message: types.Message):
 
     await message.answer_photo(
         photo=chart_file,
-        caption="<b>Доход всех пиццерий Dodo за этот месяц</b>",
+        caption="<b>Доход всех пиццерий Dodo за прошлый месяц</b>",
         parse_mode="html"
     )

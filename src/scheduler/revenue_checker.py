@@ -72,11 +72,11 @@ class RevenueChecker:
             f"💰 Общая выручка: {metrics.revenue:,.2f} {currency}\n"
             f"🏪 Касса: {metrics.stationaryRevenue:,.2f} {currency} ({metrics.stationaryCount} заказов)\n"
             f"🚚 Доставка: {metrics.deliveryRevenue:,.2f} {currency} ({metrics.deliveryCount} заказов)\n"
-            f"🏃 Самовывоз: {metrics.pickupRevenue:,.2f} {currency} ({metrics.pickupCount} заказов)\n\n"
+            f"🏃 Самовывоз: {metrics.pickupCount} заказов\n\n"
             f"📱 Заказы с приложения:\n"
             f"- Касса: {metrics.stationaryMobileRevenue:,.2f} {currency} ({metrics.stationaryMobileCount} заказов)\n"
             f"- Доставка: {metrics.deliveryMobileRevenue:,.2f} {currency} ({metrics.deliveryMobileCount} заказов)\n"
-            f"- Самовывоз: {metrics.pickupMobileRevenue:,.2f} {currency} ({metrics.pickupMobileCount} заказов)"
+            f"- Самовывоз: {metrics.pickupMobileCount} заказов"
         )
 
     def _reply_markup(self):

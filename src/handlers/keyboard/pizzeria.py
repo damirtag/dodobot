@@ -1,4 +1,5 @@
 from aiogram import Router, F
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.fsm.context import FSMContext
@@ -10,25 +11,13 @@ from src.database.actions.reports import add_subscription, get_user_subscription
 router = Router()
 dodo_api = DodoAPI()
 
-@router.callback_query(F.data.startswith("page_pizzeria_"))
-async def process_pizzeria_page(callback: CallbackQuery):
-    _, _, country_id, page = callback.data.split("_")
-    
-    # TODO:
-    # Fix issue with pizzeria selecting,
-    # when user looking for pizzeria in city,
-    # and it shows full list of pizzeria from this country
-    # country = next(c for c in await dodo_api.get_countries() if c.id == int(country_id))
-    # cities = await dodo_api.get_cities(country.code)
-    # selected_city = next(city for city in cities if str(city.id) == city_id)
-    
-    pizzerias = await dodo_api.get_pizzerias_by_name(int(country_id))
-    keyboard = paginate.paginate_keyboard(pizzerias, int(page), f"pizzeria_{country_id}")
-    await callback.message.edit_reply_markup(reply_markup=keyboard)
-
 @router.callback_query(F.data.startswith("pizzeria_"))
 async def show_pizzeria_details(callback: CallbackQuery):
     country_id, pizzeria_id = callback.data.split("_")[1:]
+    await render_pizzeria_details(callback, country_id, pizzeria_id)
+
+
+async def render_pizzeria_details(callback, country_id, pizzeria_id):
     country = next(c for c in await dodo_api.get_countries() if c.id == int(country_id))
     pizzeria = await dodo_api.get_pizzeria_details(int(pizzeria_id), country.code)
     
@@ -54,6 +43,9 @@ async def show_pizzeria_details(callback: CallbackQuery):
         callback_data="back_to_countries"
     )
     
+    if pizzeria.location and pizzeria.location.is_valid and pizzeria.address:
+        builder.button(text="На карте", callback_data=f"venue_{country_id}_{pizzeria_id}")
+
     builder.adjust(1)
     
     await callback.message.edit_text(
@@ -61,6 +53,26 @@ async def show_pizzeria_details(callback: CallbackQuery):
         reply_markup=builder.as_markup(),
         parse_mode="HTML"
     )
+
+@router.callback_query(F.data.regexp(r"^venue_\d+_\d+$"))
+async def show_venue(callback: CallbackQuery):
+    await callback.answer()
+    _, country_id, unit_id = callback.data.split("_")
+    country = next((c for c in await dodo_api.get_countries() if c.id == int(country_id)), None)
+    if country:
+        pizzeria = await dodo_api.get_pizzeria_details(int(unit_id), country.code)
+        location = pizzeria.location
+        if location and location.is_valid and pizzeria.address:
+            try:
+                await callback.message.answer_venue(
+                    latitude=location.latitude, longitude=location.longitude,
+                    title=pizzeria.name, address=pizzeria.address,
+                )
+                return
+            except TelegramAPIError:
+                pass
+    await callback.message.answer("Не удалось показать пиццерию на карте.")
+
 
 @router.callback_query(F.data.startswith("track_"))
 async def ask_tracking_confirmation(callback: CallbackQuery):
@@ -80,7 +92,7 @@ async def ask_tracking_confirmation(callback: CallbackQuery):
     await callback.message.edit_text(
         "Что значит отслеживать? 🤔\n\n"
         "При выборе этой пиццерии для отслеживания, "
-        "вам будут приходить ежедневные сообщения в 00:00, "
+        "вам будут приходить ежедневные сообщения в 23:58 по времени Уральска, "
         "с полными доходами за этот день.\n\n"
         "Гоу? 😎",
         reply_markup=builder.as_markup()
@@ -93,7 +105,7 @@ async def handle_tracking_confirmation(callback: CallbackQuery):
     async for session in db_manager.get_session():
         try:
             subscriptions = await get_user_subscriptions(session, callback.from_user.id)
-            if any(s.pizzeria_id == pizzeria_id for s in subscriptions):
+            if any(s.country_id == int(country_id) and s.pizzeria_id == int(pizzeria_id) for s in subscriptions):
                 await callback.answer("Вы уже подписаны на эту пиццерию! 😉", show_alert=True)
                 return
 
@@ -104,17 +116,17 @@ async def handle_tracking_confirmation(callback: CallbackQuery):
                 country_id=int(country_id)
             )
             
-            await callback.answer(
-                "Подписка оформлена! Теперь вы будете получать уведомления о доходах этой пиццерии 🎉",
-                show_alert=True
-            )
-
-            await callback.data.set(f"pizzeria_{country_id}_{pizzeria_id}")
-            await show_pizzeria_details(callback)
-            
         except Exception as e:
             await callback.answer(
                 "Произошла ошибка при подписке. Попробуйте позже 😔",
                 show_alert=True
             )
             print(f"Subscription error for user {callback.from_user.id}: {e}")
+            return
+
+        await callback.answer(
+            "Подписка оформлена! Теперь вы будете получать уведомления о доходах этой пиццерии 🎉",
+            show_alert=True
+        )
+
+        await render_pizzeria_details(callback, country_id, pizzeria_id)
